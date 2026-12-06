@@ -5,7 +5,7 @@ import tempfile
 from datetime import datetime
 from urllib.request import urlretrieve
 
-from moviepy import VideoClip, ImageClip, AudioFileClip, concatenate_videoclips, CompositeVideoClip
+from moviepy import VideoClip, ImageClip, AudioFileClip, concatenate_videoclips, concatenate_audioclips, CompositeVideoClip
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -25,6 +25,7 @@ class VideoGenerator:
         voice_path: str,
         avatar_image: str | None = None,
         music_path: str | None = None,
+        music_volume: float | None = 0.5,
         resolution: tuple[int, int] = (1920, 1080),
     ) -> tuple[str, float]:
         """
@@ -35,6 +36,8 @@ class VideoGenerator:
 
         Args:
             avatar_image: Path to avatar image file (downloaded by caller)
+            music_path: Path to background music MP3 (optional)
+            music_volume: Volume multiplier for music (0.0-1.0, default 0.5)
         Returns:
             (video_path, duration)
         """
@@ -68,15 +71,28 @@ class VideoGenerator:
         
         # Add background music if provided
         if music_path and os.path.exists(music_path):
+            logger.info(f"Adding background music: {music_path} (volume {music_volume})")
             music = AudioFileClip(music_path)
-            # Loop music to match video length
-            if music.duration < video.duration:
-                # Simple approach: repeat the music clip
-                music = concatenate_videoclips(
-                    [music for _ in range(int(video.duration / music.duration) + 1)]
-                )
-                music = music.subclip(0, video.duration)
-            video = video.with_audio(video.audio.mix_with(music))
+            
+            # Loop music to match video length if shorter
+            if music.duration < duration:
+                num_loops = 1 + int((duration - music.duration) / music.duration)
+                music_clips = [music] * num_loops
+                music = concatenate_audioclips(music_clips).subclip(0, duration)
+            
+            # If music is longer than video, trim it
+            if music.duration > duration:
+                music = music.subclip(0, duration)
+            
+            # Adjust music volume (duck music during speech)
+            if music_volume is not None and music_volume != 1.0:
+                music = music.with_volume_scaled(music_volume)
+            
+            # Mix music with voice audio
+            final_audio = audio.with_volume_scaled(1.0).mix_with(music)
+            video = video.with_audio(final_audio)
+            music.close()
+            final_audio.close()
         
         # Write video
         import uuid
@@ -98,11 +114,81 @@ class VideoGenerator:
         audio.close()
         if overlay_clips:
             overlay_clips.close()
-        if music_path and os.path.exists(music_path):
-            music.close()
         
         logger.info(f"Video created: {video_path}")
         return video_path, duration
+
+    def concatenate_videos(
+        self,
+        video_paths: list[str],
+        transition_duration: float = 0.3,
+    ) -> str:
+        """
+        Concatenate multiple video clips into a single video with crossfade transitions.
+
+        Args:
+            video_paths: List of paths to video files to concatenate
+            transition_duration: Duration of crossfade transition between clips (seconds)
+
+        Returns:
+            Path to the concatenated video file
+        """
+        logger.info(f"Concatenating {len(video_paths)} video clips with {transition_duration}s transitions")
+
+        # Load video clips
+        clips = []
+        for path in video_paths:
+            clip = VideoClip.read(path)
+            clips.append(clip)
+
+        # Apply crossfade transitions between clips
+        if len(clips) > 1:
+            result_clips = []
+            for i, clip in enumerate(clips):
+                if i > 0:
+                    # Apply fade-in for all clips after the first
+                    from moviepy.video.compositing.transitions import fade_in
+                    clip = clip.with_effects([fade_in(transition_duration)])
+
+                if i < len(clips) - 1:
+                    # Apply fade-out for all clips except the last
+                    from moviepy.video.compositing.transitions import fade_out
+                    clip = clip.with_effects([fade_out(transition_duration)])
+
+                result_clips.append(clip)
+
+            # Use compose method to overlap clips for smooth transitions
+            final = CompositeVideoClip(
+                result_clips,
+                use_bgclip=True,
+            )
+        else:
+            final = clips[0]
+
+        # Write output
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        unique_id = os.urandom(4).hex()
+        output_path = os.path.join(
+            self.output_dir, f"concatenated_{timestamp}_{unique_id}.mp4"
+        )
+
+        final.write_videofile(
+            output_path,
+            codec="libx264",
+            audio_codec="libmp3lame",
+            fps=25,
+            threads=4,
+            preset="medium",
+            logger=None,
+        )
+
+        # Cleanup input clips
+        for clip in clips:
+            clip.close()
+        final.close()
+
+        logger.info(f"Concatenated video created: {output_path}")
+        return output_path
 
     def _get_avatar_image(self, avatar_id: str) -> str:
         """

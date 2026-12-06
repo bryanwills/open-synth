@@ -6,6 +6,7 @@ import os
 from celery_app import app as celery_app
 from workers.video import generate_video
 from services.tts import generate_speech
+from services.script_writer import generate_script, vary_script, improve_script
 from config import settings
 
 router = APIRouter()
@@ -67,6 +68,61 @@ TEMPLATES = [
 ]
 
 
+@router.post("/scripts/generate")
+async def api_scripts_generate(request: Request):
+    """Generate a video script using Claude AI."""
+    body = await request.json()
+    topic = body.get("topic")
+    if not topic:
+        raise HTTPException(status_code=422, detail="topic is required")
+
+    tone = body.get("tone", "professional")
+    length = body.get("length", "medium")
+
+    try:
+        result = generate_script(topic, tone, length)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Script generation failed: {e}")
+
+    return {"script": result, "topic": topic, "tone": tone, "length": length}
+
+
+@router.post("/scripts/vary")
+async def api_scripts_vary(request: Request):
+    """Generate a variation of an existing script."""
+    body = await request.json()
+    script = body.get("script")
+    if not script:
+        raise HTTPException(status_code=422, detail="script is required")
+
+    style = body.get("style", "slightly shorter")
+
+    try:
+        result = vary_script(script, style)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Script variation failed: {e}")
+
+    return {"script": result, "style": style}
+
+
+@router.post("/scripts/improve")
+async def api_scripts_improve(request: Request):
+    """Improve an existing script based on optional feedback."""
+    body = await request.json()
+    script = body.get("script")
+    if not script:
+        raise HTTPException(status_code=422, detail="script is required")
+
+    feedback = body.get("feedback", "")
+
+    try:
+        result = improve_script(script, feedback)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Script improvement failed: {e}")
+
+    return {"script": result, "feedback": feedback}
+
+
 @router.get("/avatars")
 def list_avatars():
     return AVATARS
@@ -122,6 +178,16 @@ async def create_video(request: Request):
     avatar_id = body.get("avatar") or body.get("avatar_id") or "business_woman"
     voice_id = body.get("voice") or body.get("voice_id") or "en-US-GuyNeural"
     
+    # Music parameters
+    music_id = body.get("music") or body.get("music_id")
+    music_volume = 0.5  # default 50%
+    if body.get("music_volume") is not None:
+        try:
+            music_volume = float(body.get("music_volume"))
+            music_volume = max(0.0, min(1.0, music_volume))
+        except (TypeError, ValueError):
+            pass
+    
     # Validate avatar and voice exist
     valid_avatars = [a["id"] for a in AVATARS]
     valid_voices = [v["id"] for v in VOICES]
@@ -131,11 +197,19 @@ async def create_video(request: Request):
     if voice_id not in valid_voices:
         raise HTTPException(status_code=422, detail=f"Invalid voice '{voice_id}'")
     
+    # Validate music track exists
+    if music_id:
+        from services.music import get_track
+        if not get_track(music_id):
+            raise HTTPException(status_code=422, detail=f"Invalid music track '{music_id}'")
+    
     # Submit the Celery task
     task = generate_video.delay(
         script=script,
         avatar_id=avatar_id,
         voice_id=voice_id,
+        music_id=music_id,
+        music_volume=music_volume,
     )
     
     # Store job info
@@ -146,6 +220,7 @@ async def create_video(request: Request):
         "script": script,
         "avatar_id": avatar_id,
         "voice_id": voice_id,
+        "music_id": music_id,
         "download_url": None,
     }
     

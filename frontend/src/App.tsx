@@ -1,5 +1,6 @@
 import './App.css';
 import { useReducer, useEffect } from 'react';
+import ScriptWriter from './ScriptWriter';
 
 const API = '/api';
 
@@ -15,15 +16,25 @@ interface Template {
   length: string;
 }
 
+interface MusicTrack {
+  id: string;
+  name: string;
+  artist: string;
+  category: string;
+  duration: number;
+}
+
 type AppState = {
   script: string;
   step: number;
   avatar: string;
   voice: string;
   music: string;
+  musicVolume: number;
   templates: Template[];
   avatars: any[];
   voices: any[];
+  musicTracks: MusicTrack[];
   jobs: Record<string, any>;
   activeVideo: string | null;
   selectedTemplate: string | null;
@@ -35,9 +46,11 @@ type Action =
   | { type: 'SET_AVATAR'; payload: string }
   | { type: 'SET_VOICE'; payload: string }
   | { type: 'SET_MUSIC'; payload: string }
+  | { type: 'SET_MUSIC_VOLUME'; payload: number }
   | { type: 'SET_TEMPLATES'; payload: Template[] }
   | { type: 'SET_AVATARS'; payload: any[] }
   | { type: 'SET_VOICES'; payload: any[] }
+  | { type: 'SET_MUSIC_TRACKS'; payload: MusicTrack[] }
   | { type: 'SET_JOBS'; payload: Record<string, any> }
   | { type: 'SET_ACTIVE'; payload: string }
   | { type: 'SET_TEMPLATE'; payload: string };
@@ -49,9 +62,11 @@ function reducer(state: AppState, action: Action): AppState {
     case 'SET_AVATAR': return { ...state, avatar: action.payload };
     case 'SET_VOICE': return { ...state, voice: action.payload };
     case 'SET_MUSIC': return { ...state, music: action.payload };
+    case 'SET_MUSIC_VOLUME': return { ...state, musicVolume: action.payload };
     case 'SET_TEMPLATES': return { ...state, templates: action.payload };
     case 'SET_AVATARS': return { ...state, avatars: action.payload };
     case 'SET_VOICES': return { ...state, voices: action.payload };
+    case 'SET_MUSIC_TRACKS': return { ...state, musicTracks: action.payload };
     case 'SET_JOBS': return { ...state, jobs: action.payload };
     case 'SET_ACTIVE': return { ...state, activeVideo: action.payload };
     case 'SET_TEMPLATE': return { ...state, selectedTemplate: action.payload };
@@ -78,12 +93,8 @@ const EXAMPLE_SCRIPTS = [
     text: 'Welcome to our organization. We are committed to helping you succeed. This orientation will get you started with our culture and the tools you will need.',
   },
   {
-    title: 'Explainer Video',
-    text: 'What makes our approach unique? We combine proven technology with a personalized experience. Each client receives custom solutions tailored to their specific needs.',
-  },
-  {
     title: 'Sales Pitch',
-    text: 'Investing in our product gives you more than tools. It gives you a competitive advantage. You will have access to cutting-edge features that drive growth.',
+    text: 'Investing in the future means taking bold, measured risks, and we believe our approach demonstrates exactly that.',
   },
 ];
 
@@ -94,9 +105,11 @@ export default function App() {
     avatar: 'business_man',
     voice: 'en-US-GuyNeural',
     music: '',
+    musicVolume: 0.5,
     templates: [],
     avatars: [],
     voices: [],
+    musicTracks: [],
     jobs: {},
     activeVideo: null,
     selectedTemplate: null,
@@ -105,6 +118,9 @@ export default function App() {
   useEffect(() => { fetch(`${API}/templates`).then(r => r.json()).then(d => dispatch({ type: 'SET_TEMPLATES', payload: d })); }, []);
   useEffect(() => { fetch(`${API}/avatars`).then(r => r.json()).then(d => dispatch({ type: 'SET_AVATARS', payload: d })); }, []);
   useEffect(() => { fetch(`${API}/voices`).then(r => r.json()).then(d => dispatch({ type: 'SET_VOICES', payload: d })); }, []);
+  useEffect(() => { 
+    fetch(`${API}/music`).then(r => r.json()).then(d => dispatch({ type: 'SET_MUSIC_TRACKS', payload: d })).catch(err => console.error('Failed to load music tracks:', err));
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(async () => {
@@ -123,15 +139,19 @@ export default function App() {
   }, [state.jobs, state.activeVideo]);
 
   const createVideo = async () => {
+    const payload: any = {
+      script: state.script,
+      avatar: state.avatar,
+      voice: state.voice,
+    };
+    if (state.music) {
+      payload.music = state.music;
+      payload.music_volume = state.musicVolume;
+    }
     const r = await fetch(`${API}/videos/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        script: state.script,
-        avatar: state.avatar,
-        voice: state.voice,
-        music: state.music || undefined,
-      }),
+      body: JSON.stringify(payload),
     });
     const job = await r.json();
     dispatch({ type: 'SET_JOBS', payload: { ...state.jobs, [job.id]: job } });
@@ -294,7 +314,43 @@ export default function App() {
               <p><span>Script:</span> {state.script?.substring(0, 100)}…</p>
               <p><span>Avatar:</span> {state.avatars?.find(a => a.id === state.avatar)?.name}</p>
               <p><span>Voice:</span> {state.voices?.find(v => v.id === state.voice)?.name}</p>
-              {state.music && <p><span>Music:</span> {state.music}</p>}
+              {state.music && <p><span>Music:</span> {state.musicTracks?.find(m => m.id === state.music)?.name}</p>}
+            </div>
+            
+            <div className="music-section">
+              <p className="section-hint">Add background music to your video.</p>
+              
+              <div>
+                <label>Music volume</label>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={state.musicVolume * 100}
+                  onChange={e => dispatch({ type: 'SET_MUSIC_VOLUME', payload: Number(e.target.value) / 100 })}
+                  className="form-range"
+                />
+                <span className="volume-value">{Math.round(state.musicVolume * 100)}%</span>
+              </div>
+
+              <div className="music-grid">
+                <button
+                  className={`btn music-btn ${!state.music ? 'selected' : ''}`}
+                  onClick={() => dispatch({ type: 'SET_MUSIC', payload: '' })}
+                >
+                  No music
+                </button>
+                {state.musicTracks.map(track => (
+                  <button
+                    key={track.id}
+                    className={`btn music-btn ${state.music === track.id ? 'selected' : ''}`}
+                    onClick={() => dispatch({ type: 'SET_MUSIC', payload: track.id })}
+                  >
+                    <span className="music-name">{track.name}</span>
+                    <span className="music-artist">{track.artist}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="history-section">

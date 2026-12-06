@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 import os
 
 from config import settings
-from routes import api_router
+from routes import api_router, music_router
 
 app = FastAPI(
     title="AI Video Studio",
@@ -23,6 +23,7 @@ app.add_middleware(
 
 # API docs
 app.include_router(api_router, prefix="/api")
+app.include_router(music_router, prefix="/api")
 
 # Health endpoint
 @app.get("/api/health")
