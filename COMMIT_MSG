@@ -1,0 +1,13 @@
+feat: add Voice + Music Mixing with volume control
+
+Add music library integration via Bensound's free tracks including:
+- music.py service with available tracks, download, and management
+- /api/music endpoint to list available tracks
+- Music track selection UI (step 4) with preview
+- Music volume slider (0% to 100%) in Preview step
+- Video generation with background music using moviepy audio mixing
+- Automatic music volume adjustment (user-specified)
+- Download music track from Bensound CDN for use in video
+
+This enables users to add royalty-free background music to their AI
+generated avatar videos, similar to Synthesia's music library.

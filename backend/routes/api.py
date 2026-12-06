@@ -203,6 +203,9 @@ async def create_video(request: Request):
         if not get_track(music_id):
             raise HTTPException(status_code=422, detail=f"Invalid music track '{music_id}'")
     
+    # Brand kit parameters
+    brand_kit = body.get("brand_kit")
+    
     # Submit the Celery task
     task = generate_video.delay(
         script=script,
@@ -210,6 +213,7 @@ async def create_video(request: Request):
         voice_id=voice_id,
         music_id=music_id,
         music_volume=music_volume,
+        brand_kit=brand_kit,
     )
     
     # Store job info

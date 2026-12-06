@@ -219,7 +219,7 @@ export default function App() {
         {state.step === 0 && (
           <div className="templates-section">
             <h2>Start from a template</h2>
-            <p className="section-hint">Pick a template to quickly generate a video, or write your own script.</p>
+            <p className="section-hint">Pick a template to quickly generate a video.</p>
             <div className="templates-grid">
               {state.templates.length === 0 && <div className="empty">Loading templates…</div>}
               {state.templates.map(t => (
@@ -235,6 +235,17 @@ export default function App() {
                   </button>
                 </div>
               ))}
+            </div>
+
+            <div className="script-writer-container">
+              <h2>Generate a script with AI</h2>
+              <p className="section-hint">Describe your topic and let Claude write a professional script for you.</p>
+              <ScriptWriter
+                onScriptGenerated={(script) => {
+                  dispatch({ type: 'SET_SCRIPT', payload: script });
+                  dispatch({ type: 'SET_STEP', payload: 1 });
+                }}
+              />
             </div>
 
             <h2>Or start from a script</h2>

@@ -5,7 +5,7 @@ import tempfile
 from datetime import datetime
 from urllib.request import urlretrieve
 
-from moviepy import VideoClip, ImageClip, AudioFileClip, concatenate_videoclips, concatenate_audioclips, CompositeVideoClip
+from moviepy import VideoFileClip, VideoClip, ImageClip, AudioFileClip, concatenate_videoclips, concatenate_audioclips, CompositeVideoClip
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,7 @@ class VideoGenerator:
         music_path: str | None = None,
         music_volume: float | None = 0.5,
         resolution: tuple[int, int] = (1920, 1080),
+        captions: list[dict] | None = None,
     ) -> tuple[str, float]:
         """
         Create an avatar video from text and voice.
@@ -38,6 +39,7 @@ class VideoGenerator:
             avatar_image: Path to avatar image file (downloaded by caller)
             music_path: Path to background music MP3 (optional)
             music_volume: Volume multiplier for music (0.0-1.0, default 0.5)
+            captions: Optional list of caption dicts with start/end/text
         Returns:
             (video_path, duration)
         """
@@ -68,6 +70,13 @@ class VideoGenerator:
         if overlay_clips:
             # CompositeVideoClip expects list where first clip is background
             video = CompositeVideoClip([video, overlay_clips], use_bgclip=True)
+        
+        # Add subtitle overlays if captions provided
+        if captions:
+            logger.info(f"Adding {len(captions)} caption segments")
+            subtitle_clips = self._create_caption_clips(captions, video, duration, resolution)
+            if subtitle_clips:
+                video = CompositeVideoClip([video, subtitle_clips], use_bgclip=True)
         
         # Add background music if provided
         if music_path and os.path.exists(music_path):
@@ -138,7 +147,7 @@ class VideoGenerator:
         # Load video clips
         clips = []
         for path in video_paths:
-            clip = VideoClip.read(path)
+            clip = VideoFileClip(path)
             clips.append(clip)
 
         # Apply crossfade transitions between clips

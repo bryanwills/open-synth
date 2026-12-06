@@ -102,3 +102,22 @@ button { cursor: pointer; }
 .preview-settings p { margin: 4px 0; }
 .preview-settings span { font-weight: 500; color: #374151; }
 .action-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+
+/* Script Writer */
+.script-writer-container { margin: 24px 0; padding: 16px; background: #fff; border: 2px solid #e8e8e8; border-radius: 10px; }
+.script-writer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.script-writer-modes { display: flex; gap: 8px; }
+.mode-btn { padding: 6px 14px; font-size: 0.9rem; }
+.mode-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.script-field { margin-bottom: 12px; }
+.script-field .form-label { margin: 8px 0 4px; }
+.tone-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.options-btn { padding: 6px 14px; font-size: 0.9rem; }
+.options-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.options-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.generate-btn { width: 100%; margin-top: 8px; }
+.script-error { color: #dc2626; background: #fef2f2; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
+.script-result { margin-top: 16px; border-top: 1px solid #e5e7eb; padding-top: 16px; }
+.script-result h4 { color: #059669; margin-bottom: 8px; }
+.script-result textarea { background: #f9fafb; color: #374151; }
+.script-result-actions { display: flex; gap: 8px; margin-top: 8px; }
