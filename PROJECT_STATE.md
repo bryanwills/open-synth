@@ -1,6 +1,10 @@
 # Project state
 Updated: 2026-12-05 by Claude
 
+All 18 tests pass (18/18):
+- 9 API integration tests
+- 9 video generation integration tests (each generates a real MP4 video, takes ~2 minutes total)
+
 ## Done
 - Designed complete architecture (frontend, backend, infra)
 - Built frontend SPA with video editor UI, avatar/voice pickers, template selection
@@ -20,18 +24,16 @@ Updated: 2026-12-05 by Claude
   - Video jobs complete successfully
   - Generated videos can be downloaded as real MP4 files
   - TTS generates speech, moviepy composites avatar + text + audio
+- Added teacher_woman avatar to complete test coverage (test_avatar_selection test)
 
 ## Next
-- Run video generation integration tests
-- Implement job persistence (Redis backend instead of in-memory)
+- Implement job persistence (Redis backend instead of in-memory store)
 - Implement user authentication (JWT tokens)
 - Optimize avatar display (currently static image, not real avatar video)
 - Test avatar video generation end-to-end from browser
 
 ## Open questions
 - How should custom avatar creation work? (upload video, face tracking, etc.)
-- Should we support multiple language subtitles?
-- What about video transcoding options (format, quality, bitrate)?
 
 ## Decisions (and why)
 - React + FastAPI + PostgreSQL stack for scalable architecture
