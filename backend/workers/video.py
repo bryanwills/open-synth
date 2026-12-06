@@ -38,6 +38,7 @@ def generate_video(
     music_volume: float | None = None,
     music_path: str | None = None,
     segments: list[dict] | None = None,
+    brand_kit: dict | None = None,
 ) -> dict:
     """
     Generate a video from text script. Supports multi-segment with transitions.

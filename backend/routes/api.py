@@ -6,6 +6,7 @@ import os
 from celery_app import app as celery_app
 from workers.video import generate_video
 from services.tts import generate_speech
+from services.captions import generate_captions
 from services.script_writer import generate_script, vary_script, improve_script
 from config import settings
 
@@ -168,11 +169,19 @@ async def create_video(request: Request):
     body = await request.json()
     job_id = str(uuid.uuid4())
     
+    segments = body.get("segments")
     script = body.get("script")
     
-    # Validate inputs
-    if not script or len(str(script).strip()) == 0:
-        raise HTTPException(status_code=422, detail="Script cannot be empty")
+    # Validate inputs - either single script or segments array
+    if not segments:
+        if not script or len(str(script).strip()) == 0:
+            raise HTTPException(status_code=422, detail="Script cannot be empty")
+    else:
+        if not isinstance(segments, list) or len(segments) == 0:
+            raise HTTPException(status_code=422, detail="Segments must be a non-empty array")
+        for i, seg in enumerate(segments):
+            if not seg.get("script") or len(str(seg["script"]).strip()) == 0:
+                raise HTTPException(status_code=422, detail=f"Segment {i} script cannot be empty")
     
     # Support both avatar/avatar_id fields
     avatar_id = body.get("avatar") or body.get("avatar_id") or "business_woman"
@@ -207,14 +216,23 @@ async def create_video(request: Request):
     brand_kit = body.get("brand_kit")
     
     # Submit the Celery task
-    task = generate_video.delay(
-        script=script,
-        avatar_id=avatar_id,
-        voice_id=voice_id,
-        music_id=music_id,
-        music_volume=music_volume,
-        brand_kit=brand_kit,
-    )
+    if segments:
+        task = generate_video.delay(
+            script=script or "",
+            avatar_id=avatar_id,
+            voice_id=voice_id,
+            music_path=music_id,
+            segments=segments,
+        )
+    else:
+        task = generate_video.delay(
+            script=script,
+            avatar_id=avatar_id,
+            voice_id=voice_id,
+            music_id=music_id,
+            music_volume=music_volume,
+            brand_kit=brand_kit,
+        )
     
     # Store job info
     jobs[job_id] = {

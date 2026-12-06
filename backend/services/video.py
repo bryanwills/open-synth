@@ -227,8 +227,6 @@ class VideoGenerator:
         self, script: str, bg_video: VideoClip, total_duration: float
     ) -> VideoClip | None:
         """Create text overlay clips for the spoken words."""
-        from moviepy import TextClip
-
         words = script.split()
         if not words:
             return None
@@ -248,3 +246,77 @@ class VideoGenerator:
         ).with_position(("center", 800)).with_duration(total_duration)
         
         return text_clip
+
+    def _create_caption_clips(
+        self,
+        captions: list[dict],
+        video: VideoClip,
+        total_duration: float,
+        resolution: tuple[int, int],
+    ) -> list[VideoClip]:
+        """
+        Create subtitle clips from caption segments.
+        
+        Args:
+            captions: List of caption dicts with start, end, text
+            video: The base video clip
+            total_duration: Total duration of the video
+            resolution: Output video resolution (width, height)
+            
+        Returns:
+            List of text position clips to overlay as subtitles
+        """
+        from moviepy import TextClip
+        from services.captions import format_caption_text
+        
+        subtitle_clips = []
+        clip_width = resolution[0]
+        subtitle_y = int(resolution[1] * 0.88)  # Bottom 12% of screen
+        
+        for i, segment in enumerate(captions):
+            start = segment.get("start", 0)
+            end = segment.get("end", start + 3)
+            text = segment.get("text", "")
+            
+            if not text.strip():
+                continue
+            
+            # Format text into lines for readability
+            lines = format_caption_text(text, max_chars=42)
+            if not lines:
+                continue
+            
+            # Use the actual script text as fallback
+            display_text = " ".join(lines)
+            
+            duration = max(0.5, end - start)
+            
+            # Create text clip with white text on semi-transparent background
+            text_clip = TextClip(
+                text=display_text,
+                font_size=36,
+                color="(255, 255, 255)",
+                stroke_color="black",
+                stroke_width=2,
+                font="Arial",
+            )
+            
+            # Calculate text clip size and adjust position
+            text_w = text_clip.w if hasattr(text_clip, 'w') else clip_width
+            if text_w > clip_width * 0.9:
+                # Scale down if text is too wide
+                scale = (clip_width * 0.9) / text_w
+                text_clip = text_clip.resized(scale)
+            
+            text_clip = text_clip.with_position(("center", subtitle_y))
+            text_clip = text_clip.with_start(start)
+            text_clip_duration = min(duration, total_duration - start)
+            text_clip = text_clip.with_duration(text_clip_duration)
+            
+            subtitle_clips.append(text_clip)
+        
+        if not subtitle_clips:
+            logger.warning("No subtitle clips generated")
+            return []
+        
+        return subtitle_clips
