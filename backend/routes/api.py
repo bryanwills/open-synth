@@ -18,6 +18,7 @@ AVATARS = [
     {"id": "business_man", "name": "John", "preview": "https://avatars.githubusercontent.com/u/2?size=180", "category": "professional"},
     {"id": "casual_woman", "name": "Emma", "preview": "https://avatars.githubusercontent.com/u/3?size=180", "category": "casual"},
     {"id": "casual_man", "name": "Mike", "preview": "https://avatars.githubusercontent.com/u/4?size=180", "category": "casual"},
+    {"id": "teacher_woman", "name": "Ms. Johnson", "preview": "https://avatars.githubusercontent.com/u/5?size=180", "category": "professional"},
 ]
 
 VOICES = [
