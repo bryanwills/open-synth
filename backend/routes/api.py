@@ -14,11 +14,11 @@ router = APIRouter()
 jobs = {}
 
 AVATARS = [
-    {"id": "business_woman", "name": "Sarah", "preview": "https://avatars.githubusercontent.com/u/1?size=180", "category": "professional"},
-    {"id": "business_man", "name": "John", "preview": "https://avatars.githubusercontent.com/u/2?size=180", "category": "professional"},
-    {"id": "casual_woman", "name": "Emma", "preview": "https://avatars.githubusercontent.com/u/3?size=180", "category": "casual"},
-    {"id": "casual_man", "name": "Mike", "preview": "https://avatars.githubusercontent.com/u/4?size=180", "category": "casual"},
-    {"id": "teacher_woman", "name": "Ms. Johnson", "preview": "https://avatars.githubusercontent.com/u/5?size=180", "category": "professional"},
+    {"id": "business_woman", "name": "Sarah", "preview": "https://ui-avatars.com/api/?name=Sarah+Wilson&background=E5BCEB&color=FFFFFF&size=180", "category": "professional"},
+    {"id": "business_man", "name": "John", "preview": "https://ui-avatars.com/api/?name=John+Davis&background=4C9AFF&color=FFFFFF&size=180", "category": "professional"},
+    {"id": "casual_woman", "name": "Emma", "preview": "https://ui-avatars.com/api/?name=Emma+Clark&background=AADDFF&color=FFFFFF&size=180", "category": "casual"},
+    {"id": "casual_man", "name": "Mike", "preview": "https://ui-avatars.com/api/?name=Mike+Turner&background=99CCFF&color=FFFFFF&size=180", "category": "casual"},
+    {"id": "teacher_woman", "name": "Ms. Johnson", "preview": "https://ui-avatars.com/api/?name=Ms.+Johnson&background=F0E68C&color=FFFFFF&size=180", "category": "professional"},
 ]
 
 VOICES = [

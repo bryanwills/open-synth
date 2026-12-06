@@ -138,6 +138,20 @@ export default function App() {
     dispatch({ type: 'SET_ACTIVE', payload: job.id });
   };
 
+  const downloadVideo = async (jobId: string) => {
+    const response = await fetch(`${API}/videos/${jobId}/download`);
+    if (!response.ok) throw new Error('Download failed');
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `video-${jobId}.mp4`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  };
+
   const selectTemplate = (t: Template) => {
     dispatch({ type: 'SET_TEMPLATE', payload: t.id });
     dispatch({ type: 'SET_SCRIPT', payload: t.script });
@@ -313,7 +327,7 @@ export default function App() {
               {state.activeVideo && state.jobs[state.activeVideo]?.status === 'completed' && (
                 <button
                   className="btn primary"
-                  onClick={() => window.open(`${API}/videos/${state.activeVideo}/download`, '_blank')}
+                  onClick={() => downloadVideo(state.activeVideo!)}
                 >
                   Download video
                 </button>
