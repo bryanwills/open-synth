@@ -148,7 +148,7 @@ async def create_video(request: Request):
         "download_url": None,
     }
     
-    return {"job_id": job_id, "status": "pending"}
+    return {"id": job_id, "status": "pending"}
 
 
 @router.get("/videos/{video_id}")

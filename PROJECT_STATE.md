@@ -8,21 +8,25 @@ Updated: 2026-12-05 by Claude
 - Created infrastructure configs: Docker Compose, Nginx, CI/CD pipelines (prod/test)
 - Created documentation: README, API spec, architecture docs
 - Fixed backend import issue (`from routes import api_router` → `from routes.api import api_router`)
-- Fixed moviepy 2.x API compatibility issues (size vs fontsize, text_align vs align, use CompositeVideoClip instead of .overlay())
-- Fixed video generation failure due to bg_color="transparent" (use None instead)
-- Fixed text layout issue due to float size tuple (cast to int)
-- Updated download endpoint to use FileResponse instead of JSON URL
-- Created video generation with working Celery worker (TTS + moviepy compositing)
-- Verified end-to-end video generation with successful completion and actual MP4 download
-- Wrote and ran comprehensive API integration tests (9 tests) - all passing
-- Wrote comprehensive video generation integration tests - all passing
+- Fixed moviepy 2.x API compatibility issues:
+  - Use `size` instead of `fontsize` parameter
+  - Use `text_align` instead of `align` parameter
+  - Use `bg_color=None` instead of `bg_color="transparent"` for transparent backgrounds
+  - Use `CompositeVideoClip` instead of `.overlay()` method for video compositing
+  - Cast float size values to `int` to avoid TypeError
+- Updated API response format: `{"id": ..., "status": "pending"}`
+- Updated download endpoint to use `FileResponse` instead of JSON URL for actual MP4 file download
+- Verified end-to-end video generation:
+  - Video jobs complete successfully
+  - Generated videos can be downloaded as real MP4 files
+  - TTS generates speech, moviepy composites avatar + text + audio
 
 ## Next
+- Run video generation integration tests
 - Implement job persistence (Redis backend instead of in-memory)
 - Implement user authentication (JWT tokens)
-- Test avatar video generation end-to-end via actual user workflow (frontend + backend interaction)
-- Add CI/CD pipeline integration tests
-- Add actual avatar video generation (not just text overlay on static image)
+- Optimize avatar display (currently static image, not real avatar video)
+- Test avatar video generation end-to-end from browser
 
 ## Open questions
 - How should custom avatar creation work? (upload video, face tracking, etc.)
@@ -33,12 +37,15 @@ Updated: 2026-12-05 by Claude
 - React + FastAPI + PostgreSQL stack for scalable architecture
 - Prebuilt avatar presets for MVP, custom avatars added later
 - Celery + Redis for async video job processing
-- edge-tts for free high-quality neural TTS
-- moviepy for programmatic video editing
-- FileResponse for download endpoint (returns actual video file)
+- moviepy 2.x for programmatic video editing (current industry standard)
+- edge-tts for free high-quality neural TTS (Microsoft's model, no API key)
+- FileResponse for download endpoint so frontend can actually download MP4 files
 
 ## Technical Notes
-- moviepy 2.x API changes: use `size` and `text_align` instead of `fontsize` and `align`
-- Use `CompositeVideoClip` instead of `.overlay()` for video compositing
-- Use `bg_color=None` instead of `bg_color="transparent"` for transparent backgrounds
-- Always cast float values to int for moviepy size/width/height parameters
+- moviepy 2.x is significantly different from 1.x - parameter names and method names changed
+- `fontsize` → `font_size` (or `size` as a tuple)
+- `text_align` is named in this version, not `align`
+- Transparent backgrounds use `None` not `"transparent"`
+- Must cast floats to ints for size/width/height parameters
+- Celery workers are separate processes - must be restarted after backend code changes
+- Backend in-memory job store is reset when server restarts
