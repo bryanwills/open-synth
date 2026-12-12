@@ -5,7 +5,10 @@ import tempfile
 from datetime import datetime
 from urllib.request import urlretrieve
 
-from moviepy import VideoFileClip, VideoClip, ImageClip, AudioFileClip, concatenate_videoclips, concatenate_audioclips, CompositeVideoClip
+from moviepy import (
+    VideoFileClip, VideoClip, ImageClip, AudioFileClip, TextClip,
+    concatenate_videoclips, concatenate_audioclips, CompositeVideoClip,
+)
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -28,6 +31,7 @@ class VideoGenerator:
         music_volume: float | None = 0.5,
         resolution: tuple[int, int] = (1920, 1080),
         captions: list[dict] | None = None,
+        brand_kit: dict | None = None,
     ) -> tuple[str, float]:
         """
         Create an avatar video from text and voice.
@@ -224,28 +228,62 @@ class VideoGenerator:
                 return f.name
 
     def _create_text_clips(
-        self, script: str, bg_video: VideoClip, total_duration: float
+        self, script: str, bg_video: VideoClip, total_duration: float, brand_kit: dict | None = None
     ) -> VideoClip | None:
         """Create text overlay clips for the spoken words."""
         words = script.split()
         if not words:
             return None
 
+        # Use brand kit colors, or defaults
+        font_size = 48
+        stroke_width = 3
+        stroke_color = (0, 120, 212)
+        color = (0, 0, 0)
+        font = "Arial"
+
+        if brand_kit:
+            # Parse HEX colors to RGB tuples
+            if brand_kit.get("primary_color"):
+                stroke_color = self._hex_to_rgb(brand_kit["primary_color"])
+            if brand_kit.get("text_color"):
+                color = self._hex_to_rgb(brand_kit["text_color"])
+            if brand_kit.get("font_name"):
+                font = brand_kit["font_name"]
+            if brand_kit.get("font_size"):
+                font_size = int(brand_kit["font_size"])
+            if brand_kit.get("stroke_width"):
+                stroke_width = int(brand_kit["stroke_width"])
+
         # Simple approach: show full script as text
         # For better experience, would sync text to audio segments
         text_clip = TextClip(
             text=script,
-            font_size=48,
-            stroke_width=3,
-            stroke_color=(0, 120, 212),
-            color=(0, 0, 0),
+            font_size=font_size,
+            stroke_width=stroke_width,
+            stroke_color=stroke_color,
+            color=color,
             bg_color=None,
-            font="Arial",
+            font=font,
             size=(int(bg_video.w), int(bg_video.h * 0.4)),
             text_align="center",
         ).with_position(("center", 800)).with_duration(total_duration)
         
         return text_clip
+
+    @staticmethod
+    def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+        """Convert hex color string to RGB tuple."""
+        hex_color = hex_color.lstrip("#")
+        if len(hex_color) != 6:
+            return (0, 0, 0)
+        try:
+            r = int(hex_color[0:2], 16)
+            g = int(hex_color[2:4], 16)
+            b = int(hex_color[4:6], 16)
+            return (r, g, b)
+        except (ValueError, IndexError):
+            return (0, 0, 0)
 
     def _create_caption_clips(
         self,

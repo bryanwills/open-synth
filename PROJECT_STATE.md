@@ -1,11 +1,24 @@
+Updated: 2026-12-07 by Claude
+
 # Project state
-Updated: 2026-12-05 by Claude
+Updated: 2026-12-07 by Claude
 
 All 18 tests pass (18/18):
 - 9 API integration tests
 - 9 video generation integration tests (each generates a real MP4 video, takes ~2 minutes total)
 
 ## Done
+- Added job persistence with PostgreSQL via SQLAlchemy ORM and Job model
+- Worker tasks now track job completion status in database
+- API routes use database job storage instead of in-memory store
+- init_db() called automatically on FastAPI startup
+- Updated config.py with enhanced environment variable support
+- All original features (APIs, avatars, voices, templates, music, brand kits, voice gen)
+- Created backend service: backend/services/script_writer.py
+- Added three API endpoints: POST /api/scripts/generate, POST /api/scripts/vary, POST /api/scripts/improve
+- Added anthropic to backend/requirements.txt
+- Created frontend ScriptWriter component in frontend/src/ScriptWriter.tsx integrated into Step 1 of the editor
+- Added integration tests for scripts API in backend/tests/test_scripts.py
 - Designed complete architecture (frontend, backend, infra)
 - Built frontend SPA with video editor UI, avatar/voice pickers, template selection
 - Built backend API: user auth, video generation, job management, avatar library, voices, templates, brand kits, downloads
@@ -25,8 +38,24 @@ All 18 tests pass (18/18):
   - Generated videos can be downloaded as real MP4 files
   - TTS generates speech, moviepy composites avatar + text + audio
 - Added teacher_woman avatar to complete test coverage (test_avatar_selection test)
+- Updated config.py with enhanced environment variable support (API_HOST, API_PORT, SECRET_KEY, ANTHROPIC_API_KEY)
+- Added job persistence with PostgreSQL via SQLAlchemy ORM and Job model
+- Worker tasks now track job completion status in database
+- API routes use database job storage instead of in-memory store
+- init_db() called automatically on FastAPI startup
 
 ## Next
+- Run integration tests for scripts API (requires ANTHROPIC_API_KEY)
+- Implement user authentication (JWT tokens)
+- Optimize avatar display (currently static image, not real avatar video)
+- Test avatar video generation end-to-end from browser
+- Expand avatar library with more prebuilt avatar choices
+- Add random avatar selection endpoint
+- Add music/soundtrack selection and generation capabilities
+- Update API documentation for new features
+
+## Next
+- Run integration tests for scripts API (requires ANTHROPIC_API_KEY)
 - Implement job persistence (Redis backend instead of in-memory store)
 - Implement user authentication (JWT tokens)
 - Optimize avatar display (currently static image, not real avatar video)
@@ -36,6 +65,9 @@ All 18 tests pass (18/18):
 - How should custom avatar creation work? (upload video, face tracking, etc.)
 
 ## Decisions (and why)
+- Anthropic Claude 3 Haiku (claude-3-haiku-20240307) for AI script writing: fast, cheap, good at copywriting, and easy to integrate
+- Script generation integrated in editor workflow Step 1 (before avatar selection)
+- API key read from ANTHROPIC_API_KEY environment variable
 - React + FastAPI + PostgreSQL stack for scalable architecture
 - Prebuilt avatar presets for MVP, custom avatars added later
 - Celery + Redis for async video job processing

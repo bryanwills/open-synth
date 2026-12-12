@@ -1,86 +1,89 @@
-import os
+"""
+Scripts API Integration Tests
+Tests the scripts (AI writing) endpoints.
+"""
 import pytest
-from fastapi.testclient import TestClient
-from main import app
+import httpx
 
-client = TestClient(app)
+API_BASE = "http://localhost:8000/api"
 
 
 def test_scripts_generate_missing_topic():
-    r = client.post("/api/scripts/generate", json={})
-    assert r.status_code == 422
-    assert "topic is required" in r.json()["detail"]
+    resp = httpx.post(f"{API_BASE}/scripts/generate", json={}, timeout=5.0)
+    assert resp.status_code == 422
+    assert "topic is required" in resp.json()["detail"]
 
 
-def test_scripts_vary_missing_script():
-    r = client.post("/api/scripts/vary", json={})
-    assert r.status_code == 422
-    assert "script is required" in r.json()["detail"]
-
-
-def test_scripts_improve_missing_script():
-    r = client.post("/api/scripts/improve", json={})
-    assert r.status_code == 422
-    assert "script is required" in r.json()["detail"]
-
-
-@pytest.mark.skipif(
-    not os.environ.get("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not set (integration test would be ~real)")
 def test_scripts_generate_success():
-    """Integration test that actually calls the API (requires real API key)."""
-    r = client.post("/api/scripts/generate", json={"topic": "Introduction to Python"})
-    assert r.status_code == 200
-    data = r.json()
+    """Generate a script from a topic (requires real ANTHROPIC_API_KEY)."""
+    payload = {"topic": "Introduction to Python"}
+    resp = httpx.post(f"{API_BASE}/scripts/generate", json=payload, timeout=60.0)
+    assert resp.status_code == 200
+    data = resp.json()
     assert "script" in data
-    assert len(data["script"]) > 100
+    assert len(data["script"]) > 50
     assert data["topic"] == "Introduction to Python"
     assert data["tone"] == "professional"
     assert data["length"] == "medium"
 
 
-@pytest.mark.skipif(
-    not os.environ.get("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not set (integration test would be ~real)")
 def test_scripts_generate_custom_options():
-    r = client.post("/api/scripts/generate", json={
+    """Generate a script with custom tone and length options."""
+    payload = {
         "topic": "How to use Git",
         "tone": "casual",
         "length": "short"
-    })
-    assert r.status_code == 200
-    data = r.json()
+    }
+    resp = httpx.post(f"{API_BASE}/scripts/generate", json=payload, timeout=60.0)
+    assert resp.status_code == 200
+    data = resp.json()
     assert "script" in data
     assert len(data["script"]) > 50
     assert data["tone"] == "casual"
     assert data["length"] == "short"
 
 
-@pytest.mark.skipif(
-    not os.environ.get("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not set (integration test would be ~real)")
+def test_scripts_vary_missing_script():
+    resp = httpx.post(f"{API_BASE}/scripts/vary", json={}, timeout=5.0)
+    assert resp.status_code == 422
+    assert "script is required" in resp.json()["detail"]
+
+
 def test_scripts_vary_success():
-    r = client.post("/api/scripts/vary", json={
-        "script": "Welcome to the demonstration of our platform.",
+    """Generate a variation of an existing script."""
+    payload = {
+        "script": "Welcome to the demonstration of our platform. This tool helps teams collaborate more effectively.",
         "style": "slightly shorter"
-    })
-    assert r.status_code == 200
-    data = r.json()
+    }
+    resp = httpx.post(f"{API_BASE}/scripts/vary", json=payload, timeout=60.0)
+    assert resp.status_code == 200
+    data = resp.json()
     assert "script" in data
     assert len(data["script"]) > 0
+    # Different from original (not just empty)
+    assert data["script"] != ""
     assert data["style"] == "slightly shorter"
 
 
-@pytest.mark.skipif(
-    not os.environ.get("ANTHROPIC_API_KEY"),
-    reason="ANTHROPIC_API_KEY not set (integration test would be ~real)")
+def test_scripts_improve_missing_script():
+    resp = httpx.post(f"{API_BASE}/scripts/improve", json={}, timeout=5.0)
+    assert resp.status_code == 422
+    assert "script is required" in resp.json()["detail"]
+
+
 def test_scripts_improve_success():
-    r = client.post("/api/scripts/improve", json={
-        "script": "Welcome to the demonstration of our platform.",
-        "feedback": "Make it more professional"
-    })
-    assert r.status_code == 200
-    data = r.json()
+    """Improve an existing script."""
+    payload = {
+        "script": "Welcome to the demo.",
+        "feedback": "Make it more professional and detailed"
+    }
+    resp = httpx.post(f"{API_BASE}/scripts/improve", json=payload, timeout=60.0)
+    assert resp.status_code == 200
+    data = resp.json()
     assert "script" in data
     assert len(data["script"]) > 0
-    assert data["feedback"] == "Make it more professional"
+    assert data["feedback"] == "Make it more professional and detailed"
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

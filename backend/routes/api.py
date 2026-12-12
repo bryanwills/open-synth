@@ -1,19 +1,43 @@
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse
 import json
-import uuid
 import os
+import uuid
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
 from celery_app import app as celery_app
-from workers.video import generate_video
-from services.tts import generate_speech
-from services.captions import generate_captions
-from services.script_writer import generate_script, vary_script, improve_script
 from config import settings
+from database import SessionLocal, get_db, init_db
+from models.job import Job
+from services.captions import generate_captions
+from services.script_writer import generate_script, improve_script, vary_script
+from services.tts import generate_speech
+from workers.video import generate_video
 
 router = APIRouter()
 
-# In-memory job store
-jobs = {}
+
+def get_job_id() -> str:
+    return str(uuid.uuid4())
+
+
+def job_model_to_dict(job: Job) -> dict:
+    """Convert a Job model instance to an API-compatible dict."""
+    return {
+        "id": job.id,
+        "status": job.status,
+        "download_url": job.download_url,
+        "progress": job.progress,
+        "created_at": job.created_at.isoformat() if job.created_at else None,
+        "updated_at": job.updated_at.isoformat() if job.updated_at else None,
+        "error": job.error,
+        "script": job.script[:200] if job.script else None,
+        "avatar_id": job.avatar_id,
+        "voice_id": job.voice_id,
+        "music_id": job.music_id,
+    }
 
 AVATARS = [
     {"id": "business_woman", "name": "Sarah", "preview": "https://ui-avatars.com/api/?name=Sarah+Wilson&background=E5BCEB&color=FFFFFF&size=180", "category": "professional"},
@@ -163,6 +187,35 @@ def get_template(template_id: str):
     raise HTTPException(status_code=404, detail=f"Template '{template_id}' not found")
 
 
+@router.post("/videos/captions")
+async def generate_video_captions(request: Request):
+    """
+    Generate captions/subtitles for an audio file using Vosk ASR.
+    
+    Accepts: {"audio_path": "/path/to/audio.mp3"}
+    Returns: {"captions": [{"start": 0.0, "end": 2.0, "text": "..."}, ...]}
+    """
+    body = await request.json()
+    audio_path = body.get("audio_path")
+    
+    if not audio_path:
+        raise HTTPException(status_code=422, detail="audio_path is required")
+    
+    try:
+        captions = generate_captions(audio_path)
+        return {"captions": captions}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate captions: {str(e)}")
+
+
+@router.get("/jobs")
+async def list_jobs(db: Session = Depends(get_db)):
+    """List all jobs."""
+    jobs = db.query(Job).order_by(Job.created_at.desc()).all()
+    return [job_model_to_dict(j) for j in jobs]
+
+
+@router.post("/videos")
 @router.post("/videos/create")
 async def create_video(request: Request):
     """Submit a video generation job with JSON payload."""
@@ -171,6 +224,9 @@ async def create_video(request: Request):
     
     segments = body.get("segments")
     script = body.get("script")
+    
+    # Captions parameter
+    captions_enabled = body.get("captions", False)
     
     # Validate inputs - either single script or segments array
     if not segments:
@@ -215,94 +271,124 @@ async def create_video(request: Request):
     # Brand kit parameters
     brand_kit = body.get("brand_kit")
     
-    # Submit the Celery task
+    # Submit the Celery task with job_id for persistence
     if segments:
         task = generate_video.delay(
+            job_id,
             script=script or "",
             avatar_id=avatar_id,
             voice_id=voice_id,
-            music_path=music_id,
+            music_path=None,
             segments=segments,
+            brand_kit=brand_kit,
+            captions=captions_enabled,
         )
     else:
         task = generate_video.delay(
+            job_id,
             script=script,
             avatar_id=avatar_id,
             voice_id=voice_id,
             music_id=music_id,
             music_volume=music_volume,
             brand_kit=brand_kit,
+            captions=captions_enabled,
         )
-    
-    # Store job info
-    jobs[job_id] = {
-        "id": job_id,
-        "task_id": task.id,
-        "status": "pending",
-        "script": script,
-        "avatar_id": avatar_id,
-        "voice_id": voice_id,
-        "music_id": music_id,
-        "download_url": None,
-    }
-    
+
+    # Persist job metadata to the database
+    db = SessionLocal()
+    try:
+        job = Job(
+            id=job_id,
+            celery_task_id=task.id,
+            script=script[:4000],
+            avatar_id=avatar_id,
+            voice_id=voice_id,
+            music_id=music_id,
+            status="pending",
+            progress=10.0,
+        )
+        db.add(job)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
     return {"id": job_id, "status": "pending"}
 
 
 @router.get("/videos/{video_id}")
-async def get_video_status(video_id: str):
+async def get_video_status(video_id: str, db: Session = Depends(get_db)):
     """Check video generation job status."""
-    job = jobs.get(video_id)
-    
+    job = db.query(Job).filter(Job.id == video_id).first()
+
     if not job:
         return {"id": video_id, "status": "not_found"}
-    
-    # Check task state
-    task = celery_app.AsyncResult(job["task_id"])
-    
-    if task.state == "READY":  # Not started yet
-        status = "pending"
-    elif task.state == "PENDING":  # Not started, in queue
-        status = "pending"
-    elif task.state == "STARTED":  # Celery task running
-        status = "processing"
-    elif task.state == "SUCCESS":
-        status = "completed"
-        job["status"] = "completed"
-        job["download_url"] = f"/api/videos/{video_id}/download"
-    else:
-        status = task.state
-        job["status"] = status
-    
-    return {
-        "id": video_id,
-        "status": status,
-        "download_url": job["download_url"],
+
+    # Check task state on Celery
+    task = celery_app.AsyncResult(job.celery_task_id)
+
+    state_map = {
+        "PENDING": "pending",
+        "STARTED": "processing",
+        "SUCCESS": "completed",
+        "FAILURE": "failed",
+        "REVOKED": "revoked",
     }
+
+    # Map Celery state to a user-friendly status
+    celery_status = state_map.get(task.state, task.state.lower())
+
+    # Update the persistent model when the actual job completes
+    if celery_status == "completed" and job.status != "completed":
+        try:
+            result = task.get(timeout=2)
+            job.download_url = f"/api/videos/{video_id}/download"
+            job.status = "completed"
+            job.progress = 100.0
+        except Exception as e:
+            job.error = f"Error retrieving result: {e}"
+            job.status = "failed"
+        db.commit()
+    elif celery_status in ("failed", "revoked") and job.status not in ("failed", "revoked"):
+        job.status = celery_status
+        try:
+            celery_result = task.get()
+            if isinstance(celery_result, dict) and celery_result.get("error"):
+                job.error = celery_result["error"]
+        except Exception:
+            job.error = job.error or "Job failed"
+        db.commit()
+
+    # Include video_path in response when status is completed and download_url is present
+    if job.status == "completed" and job.download_url:
+        return {**job_model_to_dict(job), "download_url": job.download_url}
+
+    return job_model_to_dict(job)
 
 
 @router.get("/videos/{video_id}/download")
-async def download_video(video_id: str):
+async def download_video(video_id: str, db: Session = Depends(get_db)):
     """Download the completed video file."""
-    job = jobs.get(video_id)
-    
+    job = db.query(Job).filter(Job.id == video_id).first()
+
     if not job:
         raise HTTPException(status_code=404, detail=f"Video '{video_id}' not found")
-    
+
     # Check task state and get results
-    task = celery_app.AsyncResult(job["task_id"])
-    
+    task = celery_app.AsyncResult(job.celery_task_id)
+
     if task.state != "SUCCESS":
         raise HTTPException(status_code=404, detail=f"Video '{video_id}' not ready")
-    
+
     result = task.get()
-    
-    # Video path is absolute path from generator
     video_path = result["video_path"]
-    
+
     if not os.path.exists(video_path):
-        raise HTTPException(status_code=404, detail=f"Video file not found")
-    
+        raise HTTPException(status_code=404, detail="Video file not found")
+
     return FileResponse(
         path=video_path,
         filename=f"video_{video_id}.mp4",
