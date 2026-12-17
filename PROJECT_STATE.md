@@ -1,6 +1,29 @@
 Updated: 2026-12-07 by Claude
 
 # Project state
+
+## 2026-12-17: Nexus + MealForge integration plan (branch claude/nexus-mealforge-integration, docs only)
+
+### Done
+- docs/INTEGRATION-NEXUS-MEALFORGE.md: plan for open-synth as the render service for Nexus (avatar, MCP tools) and MealForge (premium step-by-step cooking videos), phases 0 to 4, risks, model licenses, commands.
+- docs/contracts/render-request.schema.json: v1 render request contract (example in the plan validates against it).
+
+### Next
+- Phase 0 on its own branch (claude/render-api-v1): Kokoro TTS engine, /api/v1/renders with scene overlays and chapters, webhook with HMAC, MCP server, REDIS_URL from env, longer task time limit, gpu/cpu queues.
+- Replace the GitHub profile-picture placeholder avatars (real people) with card_only defaults.
+
+### Open questions
+- Presenter for MealForge: Bryan's face or a stock/generated chef avatar?
+- Voice for MealForge: Kokoro bm_george or Bryan's cloned voice (Phase 2)?
+
+### Decisions
+- Kokoro (Apache 2.0) is the default voice; edge-tts is dev only.
+- MuseTalk 1.5 is the first lip-sync candidate (MIT code, weights allowed commercially per its model page).
+- Non-commercial models (F5-TTS, XTTS-v2, Wav2Lip) are not used for MealForge.
+
+### UNVERIFIED
+- /api/service/videos looks broken (task name and args do not match workers/video.py; workers/tasks.py is not in the Celery include list). Not run.
+- Whether Kokoro is running on ai-nuc :8880. MuseTalk VRAM and speed on a 3090 Ti. Licenses of MuseTalk's dependency weights. InsightFace buffalo_l (used by LivePortrait) being non-commercial.
 Updated: 2026-12-07 by Claude
 
 All 18 tests pass (18/18):
